@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Optimización de Dieta en Aves Neotropicales — Métodos Numéricos</title>
+<script>
+  // Apply saved theme before page renders (avoids flash)
+  (function(){
+    const t=localStorage.getItem('theme')||'dark';
+    document.documentElement.dataset.theme=t;
+  })();
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js" charset="utf-8"></script>
+<style>
+/* ── THEME VARIABLES ── */
+:root {
+  --bg:       #f0f4f8; --bg2:      #f8fafc;
+  --card:     #ffffff; --card2:    #f8fafc;
+  --text:     #0f172a; --text2:    #334155;
+  --muted:    #64748b; --faint:    #94a3b8;
+  --border:   #e2e8f0; --border2:  #f1f5f9;
+  --inp:      #ffffff; --inp-b:    #e2e8f0;
+  --b-inp:    #eff6ff;
+  --tblh:     #f8fafc; --tblhov:   #f8fafc;
+  --tab-wrap: #e2e8f0; --tab-act:  #ffffff;
+  --scrollt:  #f1f5f9; --scrollth: #cbd5e1;
+  --plot-bg:  #fafafa;
+  --shadow:   0 1px 3px rgba(0,0,0,.07),0 4px 16px rgba(0,0,0,.05);
+}
+[data-theme="dark"] {
+  --bg:       #0d1117; --bg2:      #161b22;
+  --card:     #161b22; --card2:    #1c2333;
+  --text:     #e6edf3; --text2:    #cdd9e5;
+  --muted:    #8b949e; --faint:    #6e7681;
+  --border:   #30363d; --border2:  #21262d;
+  --inp:      #0d1117; --inp-b:    #30363d;
+  --b-inp:    #1e3a5f;
+  --tblh:     #0d1117; --tblhov:   #1c2333;
+  --tab-wrap: #010409; --tab-act:  #1c2333;
+  --scrollt:  #0d1117; --scrollth: #30363d;
+  --plot-bg:  #161b22;
+  --shadow:   0 1px 3px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.3);
+}
+
+/* ── BASE ── */
+*{box-sizing:border-box;scroll-behavior:smooth}
+body{background:var(--bg);font-family:'Inter',sans-serif;color:var(--text);transition:background .3s,color .3s}
+section[id]{scroll-margin-top:68px}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--scrollt)}
+::-webkit-scrollbar-thumb{background:var(--scrollth);border-radius:3px}
+
+/* ── NAVBAR ── */
+#navbar{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .35s,box-shadow .35s}
+#navbar.scrolled{background:rgba(13,17,23,.97);backdrop-filter:blur(14px);box-shadow:0 1px 0 rgba(255,255,255,.07)}
+#progress{height:3px;background:linear-gradient(90deg,#22d3ee,#3b82f6);width:0%;transition:width .1s linear;position:absolute;bottom:0;left:0}
+.nav-link{color:rgba(255,255,255,.6);font-size:.875rem;font-weight:500;padding:.45rem .75rem;border-radius:.5rem;transition:color .2s;white-space:nowrap;display:inline-block}
+.nav-link:hover,.nav-link.active{color:#22d3ee}
+
+/* Dropdown */
+.dd-wrap{position:relative}
+.dd-menu{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(-6px);background:var(--card2);border:1px solid var(--border);border-radius:.85rem;box-shadow:0 12px 30px rgba(0,0,0,.35);min-width:205px;overflow:hidden;opacity:0;visibility:hidden;transition:all .2s;pointer-events:none}
+.dd-wrap:hover .dd-menu,.dd-menu.open{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0);pointer-events:all}
+.dd-item{display:block;padding:.7rem 1.1rem;font-size:.85rem;font-weight:500;color:var(--text2);cursor:pointer;border-left:3px solid transparent;transition:background .15s,color .15s}
+.dd-item:hover{background:var(--bg2);color:#22d3ee;border-left-color:#22d3ee}
+.dd-divider{height:1px;background:var(--border2)}
+
+/* Mobile */
+#mob-menu{display:none;flex-direction:column;background:rgba(13,17,23,.98);border-top:1px solid rgba(255,255,255,.07);padding:.5rem 0}
+#mob-menu.open{display:flex}
+.mob-link{color:rgba(255,255,255,.75);padding:.65rem 1.5rem;font-size:.9rem;font-weight:500;cursor:pointer;transition:color .15s,background .15s}
+.mob-link:hover{color:#22d3ee;background:rgba(255,255,255,.05)}
+.mob-sub{padding-left:2.5rem;font-size:.83rem;color:rgba(255,255,255,.45)}
+
+/* ── HERO ── */
+.hero{background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 45%,#0e7490 100%);padding:6rem 1.5rem 3.5rem;position:relative;overflow:hidden}
+.hero-dots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.055) 1px,transparent 1px);background-size:26px 26px}
+.bird-svg{position:absolute;fill:white;opacity:.06}
+
+/* ── CARDS ── */
+.card{background:var(--card);border-radius:1rem;box-shadow:var(--shadow);transition:background .3s}
+
+/* ── TABS ── */
+.tab-btn{transition:all .2s;border-radius:.6rem;font-weight:600;font-size:.875rem;padding:.55rem 1.2rem;color:var(--muted)}
+.tab-btn.active{background:var(--tab-act);color:#3b82f6;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.tab-wrap{background:var(--tab-wrap);border-radius:.85rem;padding:.35rem}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* ── MATRIX INPUTS ── */
+.mx-inp{width:74px;text-align:center;border:1px solid var(--inp-b);background:var(--inp);color:var(--text);border-radius:.45rem;padding:.35rem .2rem;font-family:'JetBrains Mono',monospace;font-size:.82rem;transition:border .15s,box-shadow .15s}
+.mx-inp:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+.b-inp{width:82px;text-align:center;border:2px solid #3b82f6;background:var(--b-inp);color:var(--text);border-radius:.45rem;padding:.35rem .2rem;font-family:'JetBrains Mono',monospace;font-size:.82rem}
+.b-inp:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 3px rgba(59,130,246,.2)}
+
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;gap:.25rem;padding:.2rem .65rem;border-radius:9999px;font-size:.76rem;font-weight:600;white-space:nowrap}
+.bg-ok{background:#052e16;color:#86efac}
+.bg-warn{background:#431407;color:#fdba74}
+.bg-err{background:#450a0a;color:#fca5a5}
+.bg-info{background:#0c1a4b;color:#93c5fd}
+.bg-purple{background:#1e1b4b;color:#c4b5fd}
+.bg-cyan{background:#082f49;color:#67e8f9}
+[data-theme="light"] .bg-ok{background:#d1fae5;color:#065f46}
+[data-theme="light"] .bg-warn{background:#fef3c7;color:#92400e}
+[data-theme="light"] .bg-err{background:#fee2e2;color:#991b1b}
+[data-theme="light"] .bg-info{background:#dbeafe;color:#1e40af}
+[data-theme="light"] .bg-purple{background:#ede9fe;color:#5b21b6}
+[data-theme="light"] .bg-cyan{background:#cffafe;color:#164e63}
+
+/* ── TABLES ── */
+.rtbl th{background:var(--tblh);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:.55rem .9rem;border-bottom:1px solid var(--border2)}
+.rtbl td{padding:.55rem .9rem;border-bottom:1px solid var(--border2);font-size:.85rem;color:var(--text)}
+.rtbl tr:last-child td{border-bottom:none}
+.rtbl tr:hover td{background:var(--tblhov)}
+
+/* ── PSEUDO ── */
+.pseudo{font-family:'JetBrains Mono',monospace;font-size:.78rem;background:#010409;color:#e2e8f0;border-radius:.75rem;padding:1rem 1.25rem;line-height:1.75;overflow-x:auto;border:1px solid #21262d}
+.pseudo .kw{color:#7dd3fc}.pseudo .fn{color:#86efac}.pseudo .cm{color:#4d5866}.pseudo .nm{color:#fcd34d}
+
+/* ── LU TABLE ── */
+.lu-tbl td{padding:.18rem .55rem;text-align:right;font-family:'JetBrains Mono',monospace;font-size:.8rem;color:var(--text)}
+
+/* ── SPINNER ── */
+.spinner{display:none;width:1.1rem;height:1.1rem;border:2px solid #1d4ed8;border-top-color:#60a5fa;border-radius:50%;animation:spin .65s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── REVEAL ── */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .55s ease,transform .55s ease}
+.reveal.visible{opacity:1;transform:none}
+.fade-in{animation:fi .35s ease}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ── INPUTS ── */
+input[type=range]{accent-color:#3b82f6}
+select,input[type=number]{border:1px solid var(--border);border-radius:.5rem;padding:.4rem .7rem;font-size:.85rem;background:var(--inp);color:var(--text);transition:background .3s,color .3s,border .3s}
+select:focus,input[type=number]:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+
+/* ── MISC ── */
+.stitle{font-size:1.4rem;font-weight:700;color:var(--text)}
+.ssub{font-size:.92rem;color:var(--muted);margin-top:.2rem}
+.theory-card{border-left:4px solid var(--tc,#3b82f6)}
+details summary{list-style:none}
+details summary::-webkit-details-marker{display:none}
+
+/* ── DARK MODE TAILWIND OVERRIDES ── */
+[data-theme="dark"] .bg-slate-50,[data-theme="dark"] .bg-slate-100{background:var(--card2) !important}
+[data-theme="dark"] .bg-slate-200{background:var(--tab-wrap) !important}
+[data-theme="dark"] .bg-slate-900{background:#010409 !important}
+[data-theme="dark"] .text-slate-800{color:var(--text) !important}
+[data-theme="dark"] .text-slate-700{color:var(--text2) !important}
+[data-theme="dark"] .text-slate-600{color:var(--text2) !important}
+[data-theme="dark"] .text-slate-500{color:var(--muted) !important}
+[data-theme="dark"] .text-slate-400{color:var(--faint) !important}
+[data-theme="dark"] .text-slate-300{color:var(--muted) !important}
+[data-theme="dark"] .border-slate-200{border-color:var(--border) !important}
+[data-theme="dark"] .border-slate-100{border-color:var(--border2) !important}
+[data-theme="dark"] .border-b{border-color:var(--border2) !important}
+[data-theme="dark"] details summary{color:inherit}
+
+/* theme toggle button */
+#theme-toggle{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.75);padding:.35rem .6rem;border-radius:.6rem;cursor:pointer;transition:all .2s;font-size:.8rem;display:flex;align-items:center;gap:.35rem}
+#theme-toggle:hover{background:rgba(255,255,255,.15);color:white}
+</style>
+</head>
+<body class="pt-16">
+
+<!-- ═══ NAVBAR ═══ -->
+<nav id="navbar">
+  <div class="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
+    <a href="#top" class="flex items-center gap-2.5 flex-shrink-0">
+      <svg class="w-8 h-8 text-cyan-400" viewBox="0 0 40 28" fill="currentColor">
+        <path d="M20,14 C14,5 6,2 0,6 C7,10 13,9 20,14 C27,9 33,10 40,6 C34,2 26,5 20,14Z"/>
+        <path d="M20,14 C17,18 16,22 18,26 C19,24 20,20 20,14Z" opacity=".6"/>
+      </svg>
+      <div class="hidden sm:block">
+        <p class="text-white font-bold text-sm leading-tight">Aves Neotropicales</p>
+        <p class="text-slate-400 text-xs leading-tight">Métodos Numéricos 2026</p>
+      </div>
+    </a>
+
+    <div class="hidden md:flex items-center gap-0.5">
+      <a href="#contexto"   class="nav-link" data-sec="contexto">Contexto</a>
+      <a href="#metodos"    class="nav-link" data-sec="metodos">Métodos</a>
+      <div class="dd-wrap">
+        <button class="nav-link flex items-center gap-1" id="dd-btn">
+          Escenarios
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <div class="dd-menu" id="dd-menu">
+          <a class="dd-item" onclick="goScenario('ideal')"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-2"></span>Caso Ideal</a>
+          <div class="dd-divider"></div>
+          <a class="dd-item" onclick="goScenario('stress')"><span class="inline-block w-2 h-2 rounded-full bg-amber-500 mr-2"></span>Caso Bajo Estrés</a>
+          <div class="dd-divider"></div>
+          <a class="dd-item" onclick="goScenario('ill')"><span class="inline-block w-2 h-2 rounded-full bg-red-500 mr-2"></span>Caso Mal Condicionado</a>
+        </div>
+      </div>
+      <a href="#comparativa" class="nav-link" data-sec="comparativa">Comparativa</a>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Theme toggle -->
+      <button id="theme-toggle" onclick="toggleTheme()">
+        <!-- Sun (dark mode active → click for light) -->
+        <svg id="ico-sun" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        <!-- Moon (light mode active → click for dark) -->
+        <svg id="ico-moon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        <span id="ico-lbl" class="text-xs hidden sm:inline">Claro</span>
+      </button>
+      <!-- Hamburger -->
+      <button id="hamburger" class="md:hidden text-white p-2 rounded-lg hover:bg-white/10 transition-colors" onclick="toggleMob()">
+        <svg id="ham-i" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <svg id="close-i" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="mob-menu">
+    <a href="#contexto"    class="mob-link" onclick="closeMob()">Contexto</a>
+    <a href="#metodos"     class="mob-link" onclick="closeMob()">Métodos</a>
+    <span class="mob-link" style="font-size:.72rem;color:var(--faint);padding:.3rem 1.5rem;text-transform:uppercase;letter-spacing:.06em">Escenarios</span>
+    <a class="mob-link mob-sub" onclick="goScenario('ideal')">Caso Ideal</a>
+    <a class="mob-link mob-sub" onclick="goScenario('stress')">Caso Bajo Estrés</a>
+    <a class="mob-link mob-sub" onclick="goScenario('ill')">Caso Mal Condicionado</a>
+    <a href="#comparativa" class="mob-link" onclick="closeMob()">Comparativa</a>
+  </div>
+  <div id="progress"></div>
+</nav>
+
+<!-- ═══ HERO ═══ -->
+<div id="top" class="hero">
+  <div class="hero-dots"></div>
+  <svg class="bird-svg" style="width:130px;top:10%;right:7%;transform:scaleX(-1)" viewBox="0 0 100 40"><path d="M50,20 C38,8 18,4 2,10 C18,16 34,14 50,20 C66,14 82,16 98,10 C82,4 62,8 50,20Z"/></svg>
+  <svg class="bird-svg" style="width:75px;top:60%;right:20%;opacity:.04" viewBox="0 0 100 40"><path d="M50,20 C38,8 18,4 2,10 C18,16 34,14 50,20 C66,14 82,16 98,10 C82,4 62,8 50,20Z"/></svg>
+  <svg class="bird-svg" style="width:95px;top:25%;left:4%" viewBox="0 0 100 40"><path d="M50,20 C38,8 18,4 2,10 C18,16 34,14 50,20 C66,14 82,16 98,10 C82,4 62,8 50,20Z"/></svg>
+  <div class="max-w-5xl mx-auto text-center relative z-10 text-white">
+    <h1 class="text-3xl md:text-5xl font-extrabold leading-tight mb-3">
+      Optimización de Dieta y Metabolismo<br class="hidden md:block"/>
+      <span class="text-cyan-300">en Aves Neotropicales</span>
+    </h1>
+    <p class="text-slate-300 text-base max-w-2xl mx-auto mb-6 leading-relaxed">
+      Modelado y resolución de sistemas de ecuaciones lineales aplicados al balance de macronutrientes bajo diferentes condiciones ambientales.
+    </p>
+    <div class="flex flex-wrap justify-center gap-2 text-xs font-medium mb-7">
+      <span class="bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">Factorización LU</span>
+      <span class="bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">Jacobi</span>
+      <span class="bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">Gauss-Seidel</span>
+      <span class="bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">SOR</span>
+      <span class="bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">Gradiente Conjugado Precondicionado</span>
+    </div>
+    <div class="flex flex-wrap justify-center gap-2">
+      <a href="#contexto"    class="bg-white/15 hover:bg-white/25 border border-white/20 rounded-lg px-4 py-2 text-sm font-medium transition-all backdrop-blur-sm">Contexto →</a>
+      <a href="#metodos"     class="bg-white/15 hover:bg-white/25 border border-white/20 rounded-lg px-4 py-2 text-sm font-medium transition-all backdrop-blur-sm">Métodos →</a>
+      <a href="#escenarios"  class="bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/30 rounded-lg px-4 py-2 text-sm font-semibold transition-all text-cyan-200 backdrop-blur-sm">Resolver Escenarios →</a>
+      <a href="#comparativa" class="bg-white/15 hover:bg-white/25 border border-white/20 rounded-lg px-4 py-2 text-sm font-medium transition-all backdrop-blur-sm">Comparativa →</a>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CONTEXTO ═══ -->
+<section id="contexto" class="max-w-5xl mx-auto px-6 py-14 reveal">
+  <div class="text-center mb-8">
+    <span class="badge bg-info mb-3">Sección 1</span>
+    <h2 class="stitle">Contexto Biológico y Definición de Variables</h2>
+    <p class="ssub">Las aves neotropicales poseen alta tasa metabólica. Equilibrar macronutrientes es crítico para la homeostasis en distintos estados ambientales.</p>
+  </div>
+  <div class="grid md:grid-cols-3 gap-4 mb-5">
+    <div class="card p-5 border-t-4 border-blue-500">
+      <div class="w-9 h-9 bg-blue-500/15 rounded-xl flex items-center justify-center mb-3"><span class="font-bold font-mono text-blue-400 text-sm">x₁</span></div>
+      <h3 class="font-semibold mb-1" style="color:var(--text)">Fuente A — Proteínas</h3>
+      <p class="text-sm" style="color:var(--muted)">Gramos/día de alimento proteico. Esencial para músculo y enzimas del metabolismo de vuelo.</p>
+    </div>
+    <div class="card p-5 border-t-4 border-amber-500">
+      <div class="w-9 h-9 bg-amber-500/15 rounded-xl flex items-center justify-center mb-3"><span class="font-bold font-mono text-amber-400 text-sm">x₂</span></div>
+      <h3 class="font-semibold mb-1" style="color:var(--text)">Fuente B — Lípidos</h3>
+      <p class="text-sm" style="color:var(--muted)">Gramos/día de alimento lipídico. Principal reserva energética para vuelos migratorios de larga distancia.</p>
+    </div>
+    <div class="card p-5 border-t-4 border-emerald-500">
+      <div class="w-9 h-9 bg-emerald-500/15 rounded-xl flex items-center justify-center mb-3"><span class="font-bold font-mono text-emerald-400 text-sm">x₃</span></div>
+      <h3 class="font-semibold mb-1" style="color:var(--text)">Fuente C — Carbohidratos</h3>
+      <p class="text-sm" style="color:var(--muted)">Gramos/día de fuente carbonada. Energía inmediata para metabolismo basal y termorregulación.</p>
+    </div>
+  </div>
+  <div class="card p-5" style="border:1px solid var(--border)">
+    <div class="grid md:grid-cols-2 gap-4 text-sm" style="color:var(--text2)">
+      <div>
+        <p class="font-semibold mb-1" style="color:var(--text)">Modelo: <code class="font-mono text-blue-400">Ax = b</code></p>
+        <p>El coeficiente <em>a<sub>ij</sub></em> representa el aporte del nutriente <em>i</em> por cada gramo de la fuente <em>j</em>. El vector <strong>b</strong> contiene los requerimientos diarios totales.</p>
+      </div>
+      <div>
+        <p class="font-semibold mb-1" style="color:var(--text)">Interpretación de la solución</p>
+        <p>El vector <strong>x = [x₁, x₂, x₃]</strong> da las cantidades óptimas (g/día) de cada fuente que satisfacen exactamente las necesidades nutricionales del ave.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ MÉTODOS ═══ -->
+<section id="metodos" class="max-w-5xl mx-auto px-6 pb-14 reveal">
+  <div class="text-center mb-8">
+    <span class="badge bg-purple mb-3">Sección 2</span>
+    <h2 class="stitle">Fundamentos de los Métodos Numéricos</h2>
+    <p class="ssub">Descripción matemática, pseudocódigo y condiciones de convergencia de los 5 algoritmos implementados.</p>
+  </div>
+  <div class="grid md:grid-cols-2 gap-4">
+
+    <div class="card p-6 theory-card" style="--tc:#3b82f6">
+      <div class="flex items-center gap-2 mb-3"><span class="badge bg-info">Directo</span><h3 class="font-bold" style="color:var(--text)">Factorización LU</h3></div>
+      <p class="text-sm mb-3" style="color:var(--text2)">Descompone <strong>PA = LU</strong> con pivoteo parcial. Resuelve <em>Ly = Pb</em> y <em>Ux = y</em>. Un solo paso directo.</p>
+      <div class="text-xs mb-3 space-y-0.5" style="color:var(--muted)"><div><strong>Complejidad:</strong> O(n³) · <strong>Convergencia:</strong> garantizada si det(A) ≠ 0</div></div>
+      <details><summary class="cursor-pointer text-xs font-semibold text-blue-400 hover:text-blue-300 select-none">Ver pseudocódigo ▾</summary>
+      <div class="pseudo mt-2">
+<span class="kw">Para</span> k = 0 <span class="kw">hasta</span> n-1:
+  maxIdx = <span class="fn">argmax</span>(|A[k..n][k]|) <span class="cm">// pivoteo</span>
+  <span class="kw">Intercambiar</span> filas k ↔ maxIdx
+  <span class="kw">Para</span> i = k+1 <span class="kw">hasta</span> n-1:
+    L[i][k] = A[i][k] / A[k][k]
+    A[i] -= L[i][k] · A[k]  <span class="cm">→ U</span>
+<span class="cm">// Ly = Pb (hacia adelante)</span>
+y[i] = Pb[i] - Σⱼ₌₀ⁱ⁻¹ L[i][j]·y[j]
+<span class="cm">// Ux = y (hacia atrás)</span>
+x[i] = (y[i] - Σⱼ₌ᵢ₊₁ⁿ⁻¹ U[i][j]·x[j]) / U[i][i]</div></details>
+    </div>
+
+    <div class="card p-6 theory-card" style="--tc:#10b981">
+      <div class="flex items-center gap-2 mb-3"><span class="badge bg-ok">Iterativo clásico</span><h3 class="font-bold" style="color:var(--text)">Jacobi</h3></div>
+      <p class="text-sm mb-3" style="color:var(--text2)">Actualiza <em>todas</em> las incógnitas simultáneamente con valores del paso anterior. Paralelizable.</p>
+      <div class="text-xs mb-3" style="color:var(--muted)"><strong>Condición:</strong> |a<sub>ii</sub>| &gt; Σⱼ≠ᵢ|a<sub>ij</sub>| (dominancia diagonal)</div>
+      <details><summary class="cursor-pointer text-xs font-semibold text-emerald-400 hover:text-emerald-300 select-none">Ver pseudocódigo ▾</summary>
+      <div class="pseudo mt-2">
+x⁽⁰⁾ = <span class="nm">0</span>
+<span class="kw">Para</span> k = 0,1,2,...:
+  <span class="kw">Para</span> i = 0 <span class="kw">hasta</span> n-1:
+    x_new[i] = (b[i] - Σⱼ≠ᵢ a[i][j]·x⁽ᵏ⁾[j]) / a[i][i]
+  <span class="kw">Si</span> ‖x_new - x⁽ᵏ⁾‖ &lt; tol: <span class="fn">PARAR</span>
+  x⁽ᵏ⁺¹⁾ = x_new</div></details>
+    </div>
+
+    <div class="card p-6 theory-card" style="--tc:#f59e0b">
+      <div class="flex items-center gap-2 mb-3"><span class="badge bg-warn">Iterativo clásico</span><h3 class="font-bold" style="color:var(--text)">Gauss-Seidel</h3></div>
+      <p class="text-sm mb-3" style="color:var(--text2)">Usa los valores <em>más recientes</em> en cada iteración. Converge ~2× más rápido que Jacobi.</p>
+      <div class="text-xs mb-3" style="color:var(--muted)"><strong>ρ(B<sub>GS</sub>) = ρ(B<sub>J</sub>)²</strong> para matrices tridiagonales SPD.</div>
+      <details><summary class="cursor-pointer text-xs font-semibold text-amber-400 hover:text-amber-300 select-none">Ver pseudocódigo ▾</summary>
+      <div class="pseudo mt-2">
+x⁽⁰⁾ = <span class="nm">0</span>
+<span class="kw">Para</span> k = 0,1,2,...:
+  x_old = <span class="fn">copia</span>(x)
+  <span class="kw">Para</span> i = 0 <span class="kw">hasta</span> n-1:
+    x[i] = (b[i] - Σⱼ&lt;ᵢ a[i][j]·x[j]
+                 - Σⱼ&gt;ᵢ a[i][j]·x_old[j]) / a[i][i]
+  <span class="kw">Si</span> ‖x - x_old‖ &lt; tol: <span class="fn">PARAR</span></div></details>
+    </div>
+
+    <div class="card p-6 theory-card" style="--tc:#8b5cf6">
+      <div class="flex items-center gap-2 mb-3"><span class="badge bg-purple">Avanzado</span><h3 class="font-bold" style="color:var(--text)">SOR — Sobrerelajación</h3></div>
+      <p class="text-sm mb-3" style="color:var(--text2)">Extiende GS con factor ω. ω&lt;1: sub-relajación · ω=1: GS · ω&gt;1: sobre-relajación (acelera convergencia).</p>
+      <div class="text-xs mb-3" style="color:var(--muted)"><strong>ω óptimo:</strong> 2/(1+√(1−ρ(B<sub>J</sub>)²)) · requiere ω∈(0,2)</div>
+      <details><summary class="cursor-pointer text-xs font-semibold text-purple-400 hover:text-purple-300 select-none">Ver pseudocódigo ▾</summary>
+      <div class="pseudo mt-2">
+x⁽⁰⁾ = <span class="nm">0</span>
+<span class="kw">Para</span> k = 0,1,2,...:
+  x_old = <span class="fn">copia</span>(x)
+  <span class="kw">Para</span> i = 0 <span class="kw">hasta</span> n-1:
+    x_GS = (b[i] - Σⱼ≠ᵢ a[i][j]·x[j]) / a[i][i]
+    x[i] = (<span class="nm">1</span>-ω)·x_old[i] + ω·x_GS
+  <span class="kw">Si</span> ‖x - x_old‖ &lt; tol: <span class="fn">PARAR</span></div></details>
+    </div>
+
+    <div class="card p-6 theory-card md:col-span-2" style="--tc:#0891b2">
+      <div class="flex items-center gap-2 mb-3"><span class="badge bg-cyan">Avanzado</span><h3 class="font-bold" style="color:var(--text)">Gradiente Conjugado Precondicionado (PCG)</h3></div>
+      <div class="grid md:grid-cols-2 gap-4">
+        <div>
+          <p class="text-sm mb-2" style="color:var(--text2)">Para matrices <strong>SPD</strong>. Minimiza <em>f(x) = ½xᵀAx − bᵀx</em> en direcciones A-conjugadas. Precondicionador <strong>M = diag(A)</strong> reduce κ(M⁻¹A).</p>
+          <div class="text-xs space-y-0.5" style="color:var(--muted)">
+            <div><strong>Convergencia:</strong> garantizada en ≤ n pasos (aritmética exacta)</div>
+            <div><strong>Precondicionador:</strong> M⁻¹ = diag(1/a₁₁, 1/a₂₂, 1/a₃₃)</div>
+          </div>
+        </div>
+        <details><summary class="cursor-pointer text-xs font-semibold text-cyan-400 hover:text-cyan-300 select-none mb-1">Ver pseudocódigo ▾</summary>
+        <div class="pseudo text-xs">
+r₀=b−Ax₀; z₀=M⁻¹r₀; p₀=z₀
+<span class="kw">Para</span> k=0,1,...:
+  α_k = (rₖᵀzₖ)/(pₖᵀApₖ)
+  x_{k+1} = xₖ + α_k·pₖ
+  r_{k+1} = rₖ − α_k·Apₖ
+  <span class="kw">Si</span> ‖r_{k+1}‖ &lt; tol: <span class="fn">PARAR</span>
+  z_{k+1} = M⁻¹r_{k+1}
+  β_k = (r_{k+1}ᵀz_{k+1})/(rₖᵀzₖ)
+  p_{k+1} = z_{k+1} + β_k·pₖ</div></details>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══ ESCENARIOS ═══ -->
+<section id="escenarios" class="max-w-5xl mx-auto px-6 pb-6 reveal">
+  <div class="text-center mb-7">
+    <span class="badge bg-warn mb-3">Sección 3</span>
+    <h2 class="stitle">Escenarios de Análisis</h2>
+    <p class="ssub">Tres sistemas que modelan condiciones reales del ave. Cada uno pone a prueba distintos aspectos de los métodos numéricos.</p>
+  </div>
+  <div class="tab-wrap flex flex-wrap gap-2 mb-6 w-fit mx-auto">
+    <button onclick="switchTab('ideal')"  id="tb-ideal"  class="tab-btn active">Caso Ideal</button>
+    <button onclick="switchTab('stress')" id="tb-stress" class="tab-btn">Caso Bajo Estrés</button>
+    <button onclick="switchTab('ill')"    id="tb-ill"    class="tab-btn">Caso Mal Condicionado</button>
+  </div>
+  <div id="tab-ideal"  class="tab-content active"><div id="sc-ideal"></div></div>
+  <div id="tab-stress" class="tab-content"><div id="sc-stress"></div></div>
+  <div id="tab-ill"    class="tab-content"><div id="sc-ill"></div></div>
+</section>
+
+<!-- ═══ COMPARATIVA ═══ -->
+<section id="comparativa" class="max-w-5xl mx-auto px-6 pb-16 reveal">
+  <div class="card p-8">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div>
+        <span class="badge bg-ok mb-2">Sección 4</span>
+        <h2 class="stitle">Comparativa Global de Eficiencia</h2>
+        <p class="ssub">Todos los métodos en los tres escenarios — tolerancia 10⁻⁶.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="runGlobal(true)" class="bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-400 font-semibold px-4 py-2 rounded-lg text-sm flex items-center gap-2 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          Regenerar
+        </button>
+        <button onclick="dlGlobal()" class="bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-400 font-semibold px-4 py-2 rounded-lg text-sm flex items-center gap-2 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          CSV
+        </button>
+      </div>
+    </div>
+    <div id="g-content">
+      <div style="overflow-x:auto;border-radius:.75rem">
+        <table class="w-full rtbl text-sm">
+          <thead><tr>
+            <th class="text-left">Método</th>
+            <th>Iter. (Ideal)</th><th>Iter. (Estrés)</th><th>Iter. (Mal C.)</th>
+            <th>Conv. Ideal</th><th>Conv. Estrés</th><th>Conv. Mal C.</th>
+          </tr></thead>
+          <tbody id="gtbody"></tbody>
+        </table>
+      </div>
+      <p class="text-xs mt-2" style="color:var(--faint)">* No convergió dentro del máximo de iteraciones.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="py-8 px-6 text-center text-sm" style="background:#010409;color:var(--muted)">
+  <p class="font-semibold mb-1" style="color:var(--text2)">Modelado y Resolución de Sistemas Lineales — Aves Neotropicales</p>
+  <p>Métodos Numéricos · Abril 2026 · JavaScript + Plotly.js</p>
+</footer>
+
+<script>
+// ── MATH ────────────────────────────────────
+const dc=o=>JSON.parse(JSON.stringify(o));
+const norm=v=>Math.sqrt(v.reduce((s,x)=>s+x*x,0));
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+const vadd=(a,b)=>a.map((x,i)=>x+b[i]);
+const vsub=(a,b)=>a.map((x,i)=>x-b[i]);
+const vscl=(v,s)=>v.map(x=>x*s);
+const mv=(A,v)=>A.map(r=>dot(r,v));
+
+// ── PLOT COLORS (theme-aware) ────────────────
+function pc(){
+  const d=document.documentElement.dataset.theme==='dark';
+  return{paper:'rgba(0,0,0,0)',plot:d?'#161b22':'#fafafa',text:d?'#8b949e':'#64748b',grid:d?'#21262d':'#f1f5f9',leg:d?'#e6edf3':'#0f172a'};
+}
+
+// ── LU ──────────────────────────────────────
+function luSolve(Ao,bo){
+  const n=Ao.length,A=dc(Ao),b=[...bo];
+  const L=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));
+  for(let k=0;k<n;k++){
+    let mx=Math.abs(A[k][k]),mi=k;
+    for(let i=k+1;i<n;i++) if(Math.abs(A[i][k])>mx){mx=Math.abs(A[i][k]);mi=i;}
+    if(mi!==k){[A[k],A[mi]]=[A[mi],A[k]];[b[k],b[mi]]=[b[mi],b[k]];for(let j=0;j<k;j++)[L[k][j],L[mi][j]]=[L[mi][j],L[k][j]];}
+    if(Math.abs(A[k][k])<1e-14) return null;
+    for(let i=k+1;i<n;i++){const f=A[i][k]/A[k][k];L[i][k]=f;for(let j=k;j<n;j++) A[i][j]-=f*A[k][j];}
+  }
+  const U=A,y=new Array(n).fill(0);
+  for(let i=0;i<n;i++) y[i]=b[i]-dot(L[i].slice(0,i),y.slice(0,i));
+  const x=new Array(n).fill(0);
+  for(let i=n-1;i>=0;i--){if(Math.abs(U[i][i])<1e-14) return null;x[i]=(y[i]-dot(U[i].slice(i+1),x.slice(i+1)))/U[i][i];}
+  return{x,L,U};
+}
+
+// ── JACOBI ──────────────────────────────────
+function jacobi(A,b,tol=1e-6,maxIter=1000){
+  const n=A.length;let x=new Array(n).fill(0);const rh=[],xh=[[...x]];
+  for(let it=0;it<maxIter;it++){
+    const xn=new Array(n).fill(0);
+    for(let i=0;i<n;i++){if(Math.abs(A[i][i])<1e-14)return{x:null,iters:it,rh,xh,converged:false};let s=b[i];for(let j=0;j<n;j++) if(j!==i)s-=A[i][j]*x[j];xn[i]=s/A[i][i];}
+    const res=norm(vsub(xn,x));rh.push(res);x=xn;xh.push([...x]);
+    if(res<tol)return{x,iters:it+1,rh,xh,converged:true};
+  }
+  return{x,iters:maxIter,rh,xh,converged:false};
+}
+
+// ── GAUSS-SEIDEL ────────────────────────────
+function gaussSeidel(A,b,tol=1e-6,maxIter=1000){
+  const n=A.length;let x=new Array(n).fill(0);const rh=[],xh=[[...x]];
+  for(let it=0;it<maxIter;it++){
+    const xo=[...x];
+    for(let i=0;i<n;i++){if(Math.abs(A[i][i])<1e-14)return{x:null,iters:it,rh,xh,converged:false};let s=b[i];for(let j=0;j<n;j++) if(j!==i)s-=A[i][j]*x[j];x[i]=s/A[i][i];}
+    const res=norm(vsub(x,xo));rh.push(res);xh.push([...x]);
+    if(res<tol)return{x,iters:it+1,rh,xh,converged:true};
+  }
+  return{x,iters:maxIter,rh,xh,converged:false};
+}
+
+// ── SOR ─────────────────────────────────────
+function sor(A,b,omega=1.25,tol=1e-6,maxIter=1000){
+  const n=A.length;let x=new Array(n).fill(0);const rh=[],xh=[[...x]];
+  for(let it=0;it<maxIter;it++){
+    const xo=[...x];
+    for(let i=0;i<n;i++){if(Math.abs(A[i][i])<1e-14)return{x:null,iters:it,rh,xh,converged:false};let s=b[i];for(let j=0;j<n;j++) if(j!==i)s-=A[i][j]*x[j];x[i]=(1-omega)*xo[i]+omega*s/A[i][i];}
+    const res=norm(vsub(x,xo));rh.push(res);xh.push([...x]);
+    if(res<tol)return{x,iters:it+1,rh,xh,converged:true};
+  }
+  return{x,iters:maxIter,rh,xh,converged:false};
+}
+
+// ── PCG ─────────────────────────────────────
+function pcg(A,b,tol=1e-6,maxIter=1000){
+  const n=A.length;
+  for(let i=0;i<n;i++) if(Math.abs(A[i][i])<1e-14)return{x:null,iters:0,rh:[],xh:[],converged:false};
+  const Mi=A.map((r,i)=>1/r[i]);
+  let x=new Array(n).fill(0),r=vsub(b,mv(A,x)),z=r.map((ri,i)=>Mi[i]*ri),p=[...z],rz=dot(r,z);
+  const rh=[],xh=[[...x]];
+  for(let it=0;it<maxIter;it++){
+    const Ap=mv(A,p),den=dot(p,Ap);if(Math.abs(den)<1e-30) break;
+    const al=rz/den;x=vadd(x,vscl(p,al));r=vsub(r,vscl(Ap,al));
+    const res=norm(r);rh.push(res);xh.push([...x]);
+    if(res<tol)return{x,iters:it+1,rh,xh,converged:true};
+    z=r.map((ri,i)=>Mi[i]*ri);const rzn=dot(r,z);p=vadd(z,vscl(p,rzn/rz));rz=rzn;
+  }
+  return{x,iters:rh.length,rh,xh,converged:false};
+}
+
+// ── SPECTRAL RADIUS ─────────────────────────
+function spectralRadius(A){
+  const n=A.length,B=A.map((r,i)=>r.map((a,j)=>i===j?0:-a/A[i][i]));
+  let v=new Array(n).fill(1/Math.sqrt(n)),lam=0;
+  for(let k=0;k<200;k++){const w=mv(B,v),nl=norm(w);if(nl<1e-15){lam=0;break;}lam=nl;v=vscl(w,1/nl);}
+  return lam;
+}
+
+// ── CONDITION NUMBER ────────────────────────
+function condNum(A){
+  const n=A.length,cols=[];
+  for(let i=0;i<n;i++){const e=new Array(n).fill(0);e[i]=1;const r=luSolve(dc(A),e);if(!r)return Infinity;cols.push(r.x);}
+  const Ai=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>cols[j][i]));
+  const ni=M=>Math.max(...M.map(r=>r.reduce((s,x)=>s+Math.abs(x),0)));
+  return ni(A)*ni(Ai);
+}
+
+// ── OMEGA SWEEP ─────────────────────────────
+function omegaSweep(A,b,tol=1e-6,maxIter=300){
+  const ws=[];for(let w=0.1;w<=1.99;w+=0.05)ws.push(+w.toFixed(2));
+  return ws.map(w=>{const r=sor(dc(A),[...b],w,tol,maxIter);return{omega:w,iters:r.converged?r.iters:maxIter+1,converged:r.converged};});
+}
+
+// ── SCENARIOS ───────────────────────────────
+const SC={
+  ideal:{name:'Caso Ideal',color:'emerald',omegaDef:1.1,
+    A:[[4,1,1],[1,5,1],[1,1,6]],xTrue:[2,3,1],
+    desc:'El ave está en <strong>condiciones normales de hábitat</strong>. Fuentes balanceadas, matriz diagonalmente dominante. Todos los métodos iterativos convergen.',
+    bio:`<ul class="list-disc list-inside text-sm space-y-1 mt-1" style="color:var(--text2)">
+      <li>Sistema bien condicionado: errores pequeños en datos producen errores pequeños en solución.</li>
+      <li>Gauss-Seidel converge ~2× más rápido que Jacobi.</li>
+      <li>SOR con ω óptimo supera a los métodos clásicos.</li>
+      <li>LU y PCG resuelven con alta precisión.</li></ul>`},
+  stress:{name:'Caso Bajo Estrés',color:'amber',omegaDef:1.2,
+    A:[[42,15,11],[15,55,13],[11,13,60]],xTrue:[2,3,1],
+    desc:'El ave está en período de <strong>migración de larga distancia</strong>. Los coeficientes aumentan en magnitud reflejando la alta demanda energética del vuelo sostenido.',
+    bio:`<ul class="list-disc list-inside text-sm space-y-1 mt-1" style="color:var(--text2)">
+      <li>Dominancia diagonal se mantiene a pesar del aumento de magnitud.</li>
+      <li>Comportamiento de convergencia similar al caso ideal.</li>
+      <li>LU con pivoteo maneja correctamente las diferencias de escala.</li>
+      <li>La solución es idéntica al caso ideal: el balance relativo no cambia.</li></ul>`},
+  ill:{name:'Caso Mal Condicionado',color:'red',omegaDef:1.05,
+    A:[[4.0,3.9999,1.0],[3.9999,4.0,1.0001],[1.0,1.0001,6.0]],xTrue:[2,3,1],
+    desc:'Las <strong>fuentes A y B son nutricionalmente casi idénticas</strong> (columnas 1 y 2 casi paralelas). Genera hiperplanos casi paralelos, κ(A) muy elevado y hace que los métodos iterativos <strong>diverjan</strong>.',
+    bio:`<ul class="list-disc list-inside text-sm space-y-1 mt-1" style="color:var(--text2)">
+      <li><strong>Jacobi y GS divergen</strong>: la matriz no es diagonalmente dominante.</li>
+      <li><strong>SOR</strong> tampoco converge sin un ω muy preciso.</li>
+      <li><strong>PCG</strong> converge (SPD) pero con alta sensibilidad numérica.</li>
+      <li><strong>LU con pivoteo</strong> es robusto y da la solución correcta.</li>
+      <li>Si dos fuentes son casi iguales, la dieta no está diversificada y el modelo es inestable.</li></ul>`}
+};
+Object.values(SC).forEach(s=>{s.b=s.A.map(r=>dot(r,s.xTrue));});
+
+const ST={};
+['ideal','stress','ill'].forEach(id=>{ST[id]={omega:SC[id].omegaDef,tol:1e-6,maxIter:1000,results:null,animStep:0};});
+let currentTab='ideal';
+const animTimers={};
+
+// ── BUILD SCENARIO UI ────────────────────────
+function buildUI(id){
+  const sc=SC[id],st=ST[id];
+  const bleft={emerald:'border-emerald-500',amber:'border-amber-500',red:'border-red-500'}[sc.color];
+  const badge={emerald:'bg-ok',amber:'bg-warn',red:'bg-err'}[sc.color];
+  return `<div class="space-y-4">
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="card p-6">
+      <div class="flex items-center gap-2 mb-3"><span class="badge ${badge}">${sc.name}</span></div>
+      <p class="text-sm leading-relaxed mb-4" style="color:var(--text2)">${sc.desc}</p>
+      <div class="rounded-lg p-3" style="background:var(--card2);border:1px solid var(--border)">
+        <p class="text-xs font-semibold uppercase tracking-wide mb-1" style="color:var(--faint)">Solución Exacta de Referencia</p>
+        <code class="font-mono text-sm text-blue-400">x* = [${sc.xTrue.join(', ')}]</code>
+        <p class="text-xs mt-0.5" style="color:var(--faint)">x₁=${sc.xTrue[0]} · x₂=${sc.xTrue[1]} · x₃=${sc.xTrue[2]} g/día</p>
+      </div>
+    </div>
+    <div class="card p-6">
+      <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--faint)">Sistema A·x = b <span class="font-normal normal-case">(editable)</span></p>
+      <div id="eq-${id}" class="mb-3 overflow-x-auto"></div>
+      <div style="overflow-x:auto">
+        <table class="mx-auto">
+          <thead><tr><th></th>
+            <th class="text-xs text-blue-400 font-semibold pb-1 px-1.5 text-center">x₁</th>
+            <th class="text-xs text-amber-400 font-semibold pb-1 px-1.5 text-center">x₂</th>
+            <th class="text-xs text-emerald-400 font-semibold pb-1 px-1.5 text-center">x₃</th>
+            <th class="text-xs font-semibold pb-1 px-1.5 text-center" style="color:var(--faint)">=b</th>
+          </tr></thead>
+          <tbody>${sc.A.map((row,i)=>`<tr><td class="text-xs font-mono pr-2" style="color:var(--faint)">Ec${i+1}</td>
+            ${row.map((v,j)=>`<td class="p-1"><input type="number" step="any" class="mx-inp" id="a${id}_${i}_${j}" value="${v}"/></td>`).join('')}
+            <td class="p-1"><input type="number" step="any" class="b-inp" id="b${id}_${i}" value="${sc.b[i].toFixed(4)}"/></td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
+      <button onclick="resetMat('${id}')" class="mt-2 text-xs text-blue-400 hover:underline">Restablecer valores</button>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <p class="text-xs font-semibold uppercase tracking-wide mb-4" style="color:var(--faint)">Parámetros de los Métodos Iterativos</p>
+    <div class="grid sm:grid-cols-3 gap-5">
+      <div>
+        <label class="block text-sm font-medium mb-1.5" style="color:var(--text2)">Factor SOR (ω) = <span id="ov-${id}" class="text-blue-400 font-bold">${st.omega.toFixed(2)}</span></label>
+        <input type="range" min="0.1" max="1.99" step="0.01" value="${st.omega}" class="w-full"
+          oninput="ST['${id}'].omega=+this.value;document.getElementById('ov-${id}').textContent=(+this.value).toFixed(2)"/>
+        <div class="flex justify-between text-xs mt-0.5" style="color:var(--faint)"><span>0.1</span><span>1.0=GS</span><span>1.99</span></div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1.5" style="color:var(--text2)">Tolerancia</label>
+        <select onchange="ST['${id}'].tol=+this.value" class="w-full">
+          <option value="1e-3">10⁻³</option><option value="1e-4">10⁻⁴</option>
+          <option value="1e-5">10⁻⁵</option><option value="1e-6" selected>10⁻⁶</option><option value="1e-7">10⁻⁷</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1.5" style="color:var(--text2)">Máx. iteraciones</label>
+        <input type="number" value="1000" min="10" max="5000" onchange="ST['${id}'].maxIter=+this.value" class="w-full"/>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-3">
+      <button onclick="run('${id}')" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-6 py-2.5 rounded-lg text-sm flex items-center gap-2 shadow-sm transition-all">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Resolver con todos los métodos
+        <span class="spinner" id="sp-${id}"></span>
+      </button>
+      <button onclick="dlCSV('${id}')" id="dl-${id}" class="hidden bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-400 font-semibold px-4 py-2.5 rounded-lg text-sm flex items-center gap-2 transition-all">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        Descargar CSV
+      </button>
+    </div>
+  </div>
+
+  <div id="res-${id}" class="hidden space-y-4 fade-in">
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div class="card p-5"><p class="text-xs font-semibold uppercase tracking-wide mb-3" style="color:var(--faint)">Número de Condición κ(A)</p><div id="cond-${id}"></div></div>
+      <div class="card p-5"><p class="text-xs font-semibold uppercase tracking-wide mb-3" style="color:var(--faint)">Radio Espectral ρ(B<sub>J</sub>)</p><div id="spec-${id}"></div></div>
+    </div>
+    <div class="card p-5">
+      <p class="text-xs font-semibold uppercase tracking-wide mb-3" style="color:var(--faint)">Solución Exacta vs. Numérica — Análisis de Error</p>
+      <div style="overflow-x:auto;border-radius:.75rem">
+        <table class="w-full rtbl text-sm">
+          <thead><tr><th class="text-left">Método</th><th>x₁</th><th>x₂</th><th>x₃</th><th>‖error‖₂</th><th>Error %</th></tr></thead>
+          <tbody id="errtbody-${id}"></tbody>
+        </table>
+      </div>
+      <p class="text-xs mt-1.5" style="color:var(--faint)">Referencia exacta: x* = [${sc.xTrue.join(', ')}]</p>
+    </div>
+    <div class="card p-5">
+      <p class="text-xs font-semibold uppercase tracking-wide mb-3" style="color:var(--faint)">Tabla Comparativa — Iteraciones y Convergencia</p>
+      <div style="overflow-x:auto;border-radius:.75rem">
+        <table class="w-full rtbl text-sm">
+          <thead><tr><th class="text-left">Método</th><th>Iteraciones</th><th>Conv. (S/N)</th><th>Residual Final</th></tr></thead>
+          <tbody id="mtbody-${id}"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card p-5">
+      <p class="text-xs font-semibold uppercase tracking-wide mb-1" style="color:var(--faint)">Sensibilidad del Factor ω — SOR</p>
+      <p class="text-xs mb-3" style="color:var(--faint)">Iteraciones necesarias para converger según ω. Identifica el ω óptimo para este sistema.</p>
+      <div id="omega-${id}" style="height:300px"></div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="card p-4">
+        <p class="text-xs font-semibold uppercase tracking-wide mb-1 px-1" style="color:var(--faint)">Visualización 3D — Intersección de Planos</p>
+        <div id="plot3d-${id}" style="height:400px"></div>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs font-semibold uppercase tracking-wide mb-1 px-1" style="color:var(--faint)">Convergencia de Métodos Iterativos</p>
+        <div id="conv-${id}" style="height:400px"></div>
+      </div>
+    </div>
+    <div class="card p-5">
+      <p class="text-xs font-semibold uppercase tracking-wide mb-3" style="color:var(--faint)">Animador de Iteraciones — Evolución Paso a Paso</p>
+      <div class="flex flex-wrap items-center gap-3 mb-3">
+        <select id="am-m-${id}" onchange="animReset('${id}')" class="text-sm">
+          <option value="jacobi">Jacobi</option><option value="gs">Gauss-Seidel</option>
+          <option value="sor">SOR</option><option value="pcg">PCG</option>
+        </select>
+        <button onclick="animPlay('${id}')"  class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded-lg text-sm font-medium">▶ Play</button>
+        <button onclick="animPause('${id}')" class="rounded-lg text-sm font-medium px-4 py-1.5 transition-all" style="background:var(--card2);color:var(--text2)">⏸ Pausa</button>
+        <button onclick="animReset('${id}')" class="rounded-lg text-sm font-medium px-4 py-1.5 transition-all" style="background:var(--card2);color:var(--text2)">↺ Reset</button>
+        <span class="text-sm" style="color:var(--muted)">Iter: <strong id="am-step-${id}" style="color:var(--text)">0</strong></span>
+      </div>
+      <input type="range" id="am-sl-${id}" min="0" max="100" value="0" class="w-full mb-4" oninput="animSeek('${id}',+this.value)"/>
+      <div id="am-state-${id}" class="grid grid-cols-3 gap-3"></div>
+    </div>
+    <div class="card p-5">
+      <p class="text-xs font-semibold uppercase tracking-wide mb-4" style="color:var(--faint)">Descomposición PA = LU (con Pivoteo Parcial)</p>
+      <div class="grid md:grid-cols-3 gap-5">
+        <div><p class="text-sm font-semibold mb-2" style="color:var(--text2)">Matriz L</p><div id="luL-${id}" class="rounded-lg p-3 overflow-x-auto" style="background:var(--card2)"></div></div>
+        <div><p class="text-sm font-semibold mb-2" style="color:var(--text2)">Matriz U</p><div id="luU-${id}" class="rounded-lg p-3 overflow-x-auto" style="background:var(--card2)"></div></div>
+        <div><p class="text-sm font-semibold mb-2" style="color:var(--text2)">Verificación L·U</p><div id="luV-${id}" class="rounded-lg p-3 overflow-x-auto" style="background:var(--card2)"></div></div>
+      </div>
+    </div>
+    <div class="card p-5 border-l-4 ${bleft}" style="background:var(--card2)">
+      <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--muted)">Interpretación Biológica</p>
+      ${sc.bio}
+    </div>
+  </div>
+</div>`;
+}
+
+// ── HELPERS ──────────────────────────────────
+function renderEq(id){
+  const{A,b}=readMat(id);const el=document.getElementById(`eq-${id}`);if(!el)return;
+  const cols=['#60a5fa','#fbbf24','#34d399'];
+  el.innerHTML=`<div class="inline-flex items-center gap-0.5 text-xs font-mono" style="color:var(--text)">
+    <span style="color:var(--faint);font-size:2rem;font-weight:100;line-height:1">[</span>
+    <table>${A.map((r,i)=>`<tr>${r.map((v,j)=>`<td class="px-1.5 py-0.5 text-center" style="color:${cols[j]}">${v.toFixed(3)}</td>`).join('')}</tr>`).join('')}</table>
+    <span style="color:var(--faint);font-size:2rem;font-weight:100;line-height:1">]</span>
+    <span style="color:var(--faint);font-size:2rem;font-weight:100;line-height:1;margin:0 2px">[</span>
+    <table>${[0,1,2].map(i=>`<tr><td class="px-1 py-0.5" style="color:${cols[i]}">x${['₁','₂','₃'][i]}</td></tr>`).join('')}</table>
+    <span style="color:var(--faint);font-size:2rem;font-weight:100;line-height:1">]</span>
+    <span style="color:var(--text2);margin:0 4px">=</span>
+    <span style="color:var(--faint);font-size:2rem;font-weight:100;line-height:1">[</span>
+    <table>${b.map(v=>`<tr><td class="px-1 py-0.5" style="color:var(--text2)">${v.toFixed(3)}</td></tr>`).join('')}</table>
+    <span style="color:var(--faint);font-size:2rem;font-weight:100;line-height:1">]</span>
+  </div>`;
+}
+function readMat(id){
+  const A=[],b=[];
+  for(let i=0;i<3;i++){const r=[];for(let j=0;j<3;j++) r.push(+document.getElementById(`a${id}_${i}_${j}`).value||0);A.push(r);b.push(+document.getElementById(`b${id}_${i}`).value||0);}
+  return{A,b};
+}
+function resetMat(id){
+  const sc=SC[id];
+  for(let i=0;i<3;i++){for(let j=0;j<3;j++) document.getElementById(`a${id}_${i}_${j}`).value=sc.A[i][j];document.getElementById(`b${id}_${i}`).value=sc.b[i].toFixed(4);}
+  renderEq(id);
+}
+function matH(M){return`<table class="lu-tbl mx-auto">${M.map(r=>`<tr>${r.map(v=>`<td>${v.toFixed(5)}</td>`).join('')}</tr>`).join('')}</table>`;}
+
+// ── PLOTS ────────────────────────────────────
+function plot3D(cid,A,b,sol){
+  const N=30,x1v=Array.from({length:N},(_,i)=>i*5/(N-1)),x2v=Array.from({length:N},(_,i)=>i*5/(N-1));
+  const cs=['Blues','Oranges','Greens'],ns=['Plano Ec.1','Plano Ec.2','Plano Ec.3'];
+  const tr=[];const C=pc();
+  for(let eq=0;eq<3;eq++){
+    if(Math.abs(A[eq][2])<1e-10) continue;
+    const z=x1v.map(x1=>x2v.map(x2=>(b[eq]-A[eq][0]*x1-A[eq][1]*x2)/A[eq][2]));
+    tr.push({type:'surface',x:x1v,y:x2v,z,name:ns[eq],opacity:.5,colorscale:cs[eq],showscale:false});
+  }
+  if(sol) tr.push({type:'scatter3d',x:[sol[0]],y:[sol[1]],z:[sol[2]],mode:'markers',marker:{size:8,color:'#ef4444',symbol:'diamond',line:{color:'white',width:1}},name:'Solución'});
+  Plotly.newPlot(cid,tr,{margin:{t:20,b:10,l:10,r:10},
+    scene:{bgcolor:C.plot,xaxis:{title:'x₁',color:C.text,gridcolor:C.grid},yaxis:{title:'x₂',color:C.text,gridcolor:C.grid},zaxis:{title:'x₃',color:C.text,gridcolor:C.grid},camera:{eye:{x:1.8,y:1.8,z:1.2}}},
+    legend:{x:0,y:1,font:{size:10,color:C.leg}},paper_bgcolor:C.paper,font:{color:C.text}},{responsive:true});
+}
+
+function plotConv(cid,res,tol){
+  const C=pc();
+  const ms=[{k:'jacobi',n:'Jacobi',c:'#3b82f6'},{k:'gs',n:'Gauss-Seidel',c:'#10b981'},{k:'sor',n:'SOR',c:'#f59e0b'},{k:'pcg',n:'PCG',c:'#8b5cf6'}];
+  const tr=ms.filter(m=>res[m.k]?.rh?.length>0).map(m=>({x:res[m.k].rh.map((_,i)=>i+1),y:res[m.k].rh,type:'scatter',mode:'lines',name:m.n,line:{color:m.c,width:2}}));
+  const ml=Math.max(1,...ms.map(m=>res[m.k]?.rh?.length||1));
+  tr.push({x:[1,ml],y:[tol,tol],type:'scatter',mode:'lines',name:'Tolerancia',line:{color:'#475569',dash:'dash',width:1.5}});
+  Plotly.newPlot(cid,tr,{margin:{t:20,b:50,l:60,r:20},
+    xaxis:{title:'Iteración',gridcolor:C.grid,color:C.text},yaxis:{title:'Residual',type:'log',gridcolor:C.grid,color:C.text},
+    legend:{x:.6,y:.95,font:{size:11,color:C.leg}},paper_bgcolor:C.paper,plot_bgcolor:C.plot,font:{color:C.text}},{responsive:true});
+}
+
+function plotOmega(cid,A,b,curOmega,tol,maxIter){
+  const C=pc();
+  const data=omegaSweep(A,b,tol,Math.min(maxIter,300));
+  const cv=data.filter(d=>d.converged),dv=data.filter(d=>!d.converged);
+  const tr=[];
+  if(cv.length) tr.push({x:cv.map(d=>d.omega),y:cv.map(d=>d.iters),type:'bar',name:'Convergió',marker:{color:'#3b82f6',opacity:.75}});
+  if(dv.length) tr.push({x:dv.map(d=>d.omega),y:dv.map(()=>Math.min(maxIter,300)+1),type:'bar',name:'No convergió',marker:{color:'#7f1d1d',opacity:.7}});
+  tr.push({x:[curOmega],y:[0],type:'scatter',mode:'markers',name:`ω actual (${curOmega.toFixed(2)})`,marker:{size:14,color:'#f87171',symbol:'line-ns',line:{color:'#f87171',width:3}}});
+  Plotly.newPlot(cid,tr,{barmode:'overlay',xaxis:{title:'Factor ω',dtick:.1,gridcolor:C.grid,color:C.text},yaxis:{title:'Iteraciones',gridcolor:C.grid,color:C.text},margin:{t:20,b:50,l:60,r:20},
+    legend:{x:.01,y:.99,font:{size:11,color:C.leg}},paper_bgcolor:C.paper,plot_bgcolor:C.plot,font:{color:C.text}},{responsive:true});
+}
+
+// ── ANIMATOR ─────────────────────────────────
+function animHist(id){const r=ST[id].results;if(!r)return[];const m=document.getElementById(`am-m-${id}`)?.value||'jacobi';return r[m]?.xh||[];}
+function animRender(id,step){
+  const hist=animHist(id);if(!hist.length)return;
+  step=Math.max(0,Math.min(step,hist.length-1));ST[id].animStep=step;
+  document.getElementById(`am-step-${id}`).textContent=step;
+  document.getElementById(`am-sl-${id}`).value=step;
+  const x=hist[step],xt=SC[id].xTrue,cols=['#60a5fa','#fbbf24','#34d399'],lb=['x₁','x₂','x₃'];
+  document.getElementById(`am-state-${id}`).innerHTML=x.map((v,i)=>`
+    <div class="rounded-lg p-3 text-center" style="background:var(--card2);border:1px solid var(--border)">
+      <p class="text-xs font-semibold mb-1" style="color:${cols[i]}">${lb[i]}</p>
+      <p class="font-mono font-bold text-sm" style="color:var(--text)">${v.toFixed(6)}</p>
+      <p class="text-xs mt-0.5" style="color:var(--faint)">exacto: ${xt[i].toFixed(6)}</p>
+      <p class="text-xs mt-0.5 font-mono" style="color:${Math.abs(v-xt[i])<1e-3?'#4ade80':'#f87171'}">err: ${Math.abs(v-xt[i]).toExponential(2)}</p>
+    </div>`).join('');
+}
+function animPlay(id){
+  if(animTimers[id])return;
+  const hist=animHist(id);if(!hist.length)return;
+  document.getElementById(`am-sl-${id}`).max=hist.length-1;
+  let step=ST[id].animStep||0;
+  animTimers[id]=setInterval(()=>{if(step>=hist.length-1){clearInterval(animTimers[id]);delete animTimers[id];return;}step++;animRender(id,step);},100);
+}
+function animPause(id){clearInterval(animTimers[id]);delete animTimers[id];}
+function animReset(id){animPause(id);const h=animHist(id);document.getElementById(`am-sl-${id}`).max=Math.max((h.length||1)-1,0);animRender(id,0);}
+function animSeek(id,v){animPause(id);animRender(id,v);}
+
+// ── CSV ──────────────────────────────────────
+function dlCSV(id){
+  const res=ST[id].results;if(!res)return;const sc=SC[id];
+  const rows=[['Metodo','Iteraciones','Convergio','Residual','x1','x2','x3','Error x1','Error x2','Error x3']];
+  [{n:'LU',k:'lu',d:true},{n:'Jacobi',k:'jacobi'},{n:'Gauss-Seidel',k:'gs'},{n:`SOR w=${ST[id].omega.toFixed(2)}`,k:'sor'},{n:'PCG',k:'pcg'}]
+  .forEach(m=>{
+    const r=res[m.k];if(!r)return;const sol=r.x||[null,null,null];
+    rows.push([m.n,m.d?'Directo':r.iters,m.d?'N/A':r.converged?'Si':'No',
+      m.d?(r.x?norm(vsub(mv(res._A,r.x),res._b)).toExponential(3):'N/A'):(r.rh?.length?r.rh[r.rh.length-1].toExponential(3):'N/A'),
+      ...sol.map(v=>v?.toFixed(6)||'N/A'),...sol.map((v,i)=>v!==null?Math.abs(v-sc.xTrue[i]).toExponential(3):'N/A')]);
+  });
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(rows.map(r=>r.join(',')).join('\n'));a.download=`resultados_${id}.csv`;a.click();
+}
+function dlGlobal(){
+  const tol=1e-6,mi=1000;
+  const rows=[['Metodo','Iter Ideal','Conv Ideal','Iter Estres','Conv Estres','Iter Mal C','Conv Mal C']];
+  const fns=[null,(A,b)=>jacobi(A,b,tol,mi),(A,b)=>gaussSeidel(A,b,tol,mi),(A,b)=>sor(A,b,1.25,tol,mi),(A,b)=>pcg(A,b,tol,mi)];
+  ['LU','Jacobi','Gauss-Seidel','SOR w=1.25','PCG'].forEach((n,i)=>{
+    const row=[n];
+    ['ideal','stress','ill'].forEach(id=>{if(!fns[i]){row.push('Directo','N/A');}else{const r=fns[i](dc(SC[id].A),[...SC[id].b]);row.push(r.converged?r.iters:`${r.iters}*`,r.converged?'Si':'No');}});
+    rows.push(row);
+  });
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(rows.map(r=>r.join(',')).join('\n'));a.download='comparativa_global.csv';a.click();
+}
+
+// ── RUN SCENARIO ─────────────────────────────
+function run(id){
+  document.getElementById(`sp-${id}`).style.display='inline-block';
+  setTimeout(()=>{
+    const{A,b}=readMat(id),st=ST[id];
+    const res={_A:A,_b:b,lu:luSolve(dc(A),[...b]),jacobi:jacobi(dc(A),[...b],st.tol,st.maxIter),gs:gaussSeidel(dc(A),[...b],st.tol,st.maxIter),sor:sor(dc(A),[...b],st.omega,st.tol,st.maxIter),pcg:pcg(dc(A),[...b],st.tol,st.maxIter)};
+    ST[id].results=res;
+    const kA=condNum(A);
+    const[cb,cl]=kA<50?['bg-ok','Bien condicionado']:kA<1000?['bg-warn','Moderado']:['bg-err','Mal condicionado'];
+    const bar=Math.min(Math.log10(kA+1)/9,1)*100,bc=kA<50?'#4ade80':kA<1000?'#fbbf24':'#f87171';
+    document.getElementById(`cond-${id}`).innerHTML=`<p class="text-3xl font-bold font-mono" style="color:var(--text)">${kA>1e9?kA.toExponential(2):kA.toFixed(1)}</p>
+      <span class="badge ${cb} mt-1">${cl}</span>
+      <div class="w-full rounded-full h-1.5 mt-2" style="background:var(--border)"><div class="h-1.5 rounded-full transition-all" style="width:${bar}%;background:${bc}"></div></div>
+      <p class="text-xs mt-1" style="color:var(--faint)">log₁₀ scale: 1 (ideal) → ∞ (singular)</p>`;
+    const rho=spectralRadius(A);
+    const[sb,sl]=rho<1?['bg-ok','Iterativos convergen']:['bg-err','Iterativos divergen'];
+    const wopt=rho<1?(2/(1+Math.sqrt(1-rho*rho))).toFixed(3):'N/A';
+    document.getElementById(`spec-${id}`).innerHTML=`<p class="text-3xl font-bold font-mono" style="color:var(--text)">${rho.toFixed(6)}</p>
+      <span class="badge ${sb} mt-1">${sl}</span>
+      <p class="text-xs mt-2" style="color:var(--faint)">${rho<1?'ρ &lt; 1 → convergencia garantizada':'ρ ≥ 1 → Jacobi y GS divergen'}</p>
+      <p class="text-xs" style="color:var(--faint)">ω óptimo SOR ≈ <strong style="color:var(--text2)">${wopt}</strong></p>`;
+    const xT=SC[id].xTrue;
+    const errMs=[{n:'Factorización LU',k:'lu'},{n:'Jacobi',k:'jacobi'},{n:'Gauss-Seidel',k:'gs'},{n:`SOR (ω=${st.omega.toFixed(2)})`,k:'sor'},{n:'PCG',k:'pcg'}];
+    document.getElementById(`errtbody-${id}`).innerHTML=errMs.map(m=>{
+      const r=res[m.k],sol=r?.x;
+      if(!sol) return `<tr><td class="font-medium" style="color:var(--text)">${m.n}</td><td colspan="5" class="text-center font-mono text-xs" style="color:var(--faint)">Sin solución</td></tr>`;
+      const en=norm(vsub(sol,xT)),pct=(norm(xT)>0?(en/norm(xT)*100):0).toFixed(5);
+      return `<tr><td class="font-medium" style="color:var(--text)">${m.n}</td>
+        <td class="text-center font-mono text-xs">${sol[0].toFixed(6)}</td><td class="text-center font-mono text-xs">${sol[1].toFixed(6)}</td><td class="text-center font-mono text-xs">${sol[2].toFixed(6)}</td>
+        <td class="text-center font-mono text-xs">${en.toExponential(3)}</td><td class="text-center font-mono text-xs">${pct}%</td></tr>`;
+    }).join('');
+    document.getElementById(`mtbody-${id}`).innerHTML=errMs.map(m=>{
+      const r=res[m.k];
+      const iters=m.k==='lu'?'<span style="color:var(--faint)" class="italic">Directo</span>':r.iters;
+      const conv=m.k==='lu'?`<span class="badge bg-info">N/A</span>`:(r.converged?`<span class="badge bg-ok">Sí</span>`:`<span class="badge bg-err">No</span>`);
+      const rf=m.k==='lu'?(r?.x?norm(vsub(mv(A,r.x),b)).toExponential(3):'—'):(r?.rh?.length?r.rh[r.rh.length-1].toExponential(3):'—');
+      return `<tr><td class="font-medium" style="color:var(--text)">${m.n}</td><td class="text-center font-mono">${iters}</td><td class="text-center">${conv}</td><td class="text-center font-mono text-xs">${rf}</td></tr>`;
+    }).join('');
+    plotOmega(`omega-${id}`,A,b,st.omega,st.tol,st.maxIter);
+    plot3D(`plot3d-${id}`,A,b,res.lu?.x);
+    plotConv(`conv-${id}`,res,st.tol);
+    const h=res.jacobi?.xh||[];
+    document.getElementById(`am-sl-${id}`).max=Math.max(h.length-1,0);
+    animRender(id,0);
+    if(res.lu){
+      document.getElementById(`luL-${id}`).innerHTML=matH(res.lu.L);
+      document.getElementById(`luU-${id}`).innerHTML=matH(res.lu.U);
+      const LU=res.lu.L.map((r,i)=>r.map((_,j)=>dot(r,res.lu.U.map(row=>row[j]))));
+      document.getElementById(`luV-${id}`).innerHTML=matH(LU);
+    }
+    document.getElementById(`res-${id}`).classList.remove('hidden');
+    document.getElementById(`sp-${id}`).style.display='none';
+    document.getElementById(`dl-${id}`).classList.remove('hidden');
+    renderEq(id);
+  },60);
+}
+
+// ── GLOBAL COMPARISON (auto on load) ─────────
+function runGlobal(scroll=false){
+  const tol=1e-6,mi=1000;
+  const fns=[null,(A,b)=>jacobi(A,b,tol,mi),(A,b)=>gaussSeidel(A,b,tol,mi),(A,b)=>sor(A,b,1.25,tol,mi),(A,b)=>pcg(A,b,tol,mi)];
+  const names=['Factorización LU','Jacobi','Gauss-Seidel','SOR (ω = 1.25)','Grad. Conj. Prec.'];
+  const fi=r=>r.converged?`<span class="font-mono font-semibold" style="color:#4ade80">${r.iters}</span>`:`<span class="font-mono" style="color:#f87171">${r.iters}*</span>`;
+  const fc=r=>r.converged?`<span class="badge bg-ok">Sí</span>`:`<span class="badge bg-err">No</span>`;
+  document.getElementById('gtbody').innerHTML=names.map((n,i)=>{
+    const rs=['ideal','stress','ill'].map(id=>fns[i]?fns[i](dc(SC[id].A),[...SC[id].b]):{iters:'—',converged:true});
+    return`<tr><td class="font-medium" style="color:var(--text)">${n}</td>
+      ${rs.map(r=>`<td class="text-center">${!fns[i]?`<span style="color:var(--faint)" class="italic">—</span>`:fi(r)}</td>`).join('')}
+      ${rs.map(r=>`<td class="text-center">${!fns[i]?'<span class="badge bg-info">N/A</span>':fc(r)}</td>`).join('')}
+    </tr>`;
+  }).join('');
+  if(scroll) document.getElementById('comparativa').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ── TABS & NAV ───────────────────────────────
+function switchTab(id){
+  currentTab=id;
+  ['ideal','stress','ill'].forEach(t=>{
+    document.getElementById(`tb-${t}`).classList.toggle('active',t===id);
+    document.getElementById(`tab-${t}`).classList.toggle('active',t===id);
+  });
+}
+function goScenario(id){switchTab(id);document.getElementById('escenarios').scrollIntoView({behavior:'smooth',block:'start'});closeMob();}
+function toggleMob(){
+  const m=document.getElementById('mob-menu'),open=m.classList.toggle('open');
+  document.getElementById('ham-i').classList.toggle('hidden',open);
+  document.getElementById('close-i').classList.toggle('hidden',!open);
+}
+function closeMob(){document.getElementById('mob-menu').classList.remove('open');document.getElementById('ham-i').classList.remove('hidden');document.getElementById('close-i').classList.add('hidden');}
+
+// ── THEME TOGGLE ─────────────────────────────
+function toggleTheme(){
+  const html=document.documentElement;
+  const isDark=html.dataset.theme==='dark';
+  html.dataset.theme=isDark?'light':'dark';
+  localStorage.setItem('theme',html.dataset.theme);
+  updateThemeIcon();
+}
+function updateThemeIcon(){
+  const isDark=document.documentElement.dataset.theme==='dark';
+  document.getElementById('ico-sun').classList.toggle('hidden',!isDark);
+  document.getElementById('ico-moon').classList.toggle('hidden',isDark);
+  document.getElementById('ico-lbl').textContent=isDark?'Claro':'Oscuro';
+}
+
+// ── SCROLL ───────────────────────────────────
+window.addEventListener('scroll',()=>{
+  document.getElementById('navbar').classList.toggle('scrolled',window.scrollY>70);
+  const tot=document.documentElement.scrollHeight-document.documentElement.clientHeight;
+  document.getElementById('progress').style.width=(window.scrollY/tot*100)+'%';
+});
+
+// Section spy
+const spyObs=new IntersectionObserver(es=>{
+  es.forEach(e=>{if(e.isIntersecting) document.querySelectorAll('[data-sec]').forEach(l=>l.classList.toggle('active',l.dataset.sec===e.target.id));});
+},{threshold:.2,rootMargin:'-60px 0px -60% 0px'});
+
+// Dropdown
+document.addEventListener('click',e=>{
+  const dd=document.getElementById('dd-menu'),btn=document.getElementById('dd-btn');
+  if(btn.contains(e.target)) dd.classList.toggle('open');
+  else if(!dd.contains(e.target)) dd.classList.remove('open');
+});
+
+// ── INIT ─────────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  updateThemeIcon();
+  ['ideal','stress','ill'].forEach(id=>{
+    document.getElementById(`sc-${id}`).innerHTML=buildUI(id);
+    setTimeout(()=>renderEq(id),30);
+    document.querySelectorAll(`[id^="a${id}_"],[id^="b${id}_"]`).forEach(el=>el.addEventListener('input',()=>renderEq(id)));
+    document.getElementById(`am-m-${id}`)?.addEventListener('change',()=>{
+      const h=animHist(id);document.getElementById(`am-sl-${id}`).max=Math.max((h.length||1)-1,0);animReset(id);
+    });
+  });
+  ['contexto','metodos','escenarios','comparativa'].forEach(id=>{const el=document.getElementById(id);if(el) spyObs.observe(el);});
+  const revObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting) e.target.classList.add('visible');});},{threshold:.08});
+  document.querySelectorAll('.reveal').forEach(el=>revObs.observe(el));
+  // Auto-generate global comparison table
+  setTimeout(()=>runGlobal(false), 100);
+});
+</script>
+</body>
+</html>
