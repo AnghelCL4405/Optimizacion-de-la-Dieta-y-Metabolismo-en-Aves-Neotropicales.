@@ -86,8 +86,7 @@ DESAFIO1/
 
 ## Autor
 
-Proyecto academico de Metodos Numericos.
-
+Angel Camargo Loza
 ## Fecha
 
 Abril de 2026.
